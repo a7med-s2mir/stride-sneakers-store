@@ -1,0 +1,13 @@
+const test = require('node:test'), assert = require('node:assert'), C = require('./cart');
+const P = [{ id: 1, name: 'A', price: 500 }, { id: 2, name: 'B', price: 250 }], PR = { code: 'DEMO10', pct: 10 }, R = { fee: 60, freeOver: 1500 };
+const ok = { name: 'Ahmed', phone: '01012345678', city: 'Alexandria', address: '12 Demo Street', pay: 'cod' };
+test('add merges lines and caps quantity at 10', () => { const c = []; C.add(c, 1); C.add(c, 1, 20); assert.strictEqual(c.length, 1); assert.strictEqual(c[0].q, 10); });
+test('setQty 0 removes the line', () => { const c = []; C.add(c, 1); C.setQty(c, 1, 0); assert.strictEqual(c.length, 0); });
+test('setQty rejects non numbers', () => assert.throws(() => C.setQty([{ id: 1, q: 1 }], 1, 'x')));
+test('subtotal and count', () => { const c = [{ id: 1, q: 2 }, { id: 2, q: 1 }]; assert.strictEqual(C.subtotal(c, P), 1250); assert.strictEqual(C.count(c), 3); });
+test('promo code is case insensitive, bad code throws', () => { assert.strictEqual(C.discount(1000, PR, 'demo10'), 100); assert.throws(() => C.discount(1000, PR, 'NOPE'), /not valid/); assert.strictEqual(C.discount(1000, PR, ''), 0); });
+test('shipping is free over the threshold and for empty cart', () => { assert.strictEqual(C.shipping(1500, R), 0); assert.strictEqual(C.shipping(1000, R), 60); assert.strictEqual(C.shipping(0, R), 0); });
+test('totals combine everything', () => { const t = C.totals([{ id: 1, q: 2 }], P, PR, 'DEMO10', R); assert.deepStrictEqual(t, { subtotal: 1000, discount: 100, shipping: 60, total: 960 }); });
+test('validation catches bad phone and short address', () => { const e = C.validate({ name: 'A', phone: '123', city: '', address: 'x', pay: 'bitcoin' }); assert.deepStrictEqual(Object.keys(e).sort(), ['address', 'city', 'name', 'pay', 'phone']); assert.deepStrictEqual(C.validate(ok), {}); });
+test('placeOrder builds an order and refuses an empty cart', () => { const o = C.placeOrder([{ id: 2, q: 2 }], P, ok, PR, '', R, 5); assert.strictEqual(o.no, 'ORD-1005'); assert.strictEqual(o.totals.total, 560); assert.throws(() => C.placeOrder([], P, ok, PR, '', R, 1), /empty/); });
+test('placeOrder with invalid form reports fields', () => { try { C.placeOrder([{ id: 1, q: 1 }], P, {}, PR, '', R, 1); assert.fail(); } catch (e) { assert.ok(e.fields.name); } });
